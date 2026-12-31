@@ -1,14 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
+import { openGame } from './game.mjs'
+
 test('earn all 90 stars through the live board, then reload the unlocked wardrobe', async (t) => {
   const browser = await chromium.launch()
   t.after(() => browser.close())
   const page = await browser.newPage({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' })
-  const errors = []
-  page.on('pageerror', (err) => errors.push(err.message))
-
-  await page.goto(new URL('../docs/index.html', import.meta.url).href)
+  await openGame(t, page)
   const result = await page.evaluate(() => {
     const root = (s) => document.querySelector(s)
     let steps = 0
@@ -35,5 +34,4 @@ test('earn all 90 stars through the live board, then reload the unlocked wardrob
   await page.locator('#skins').click()
   assert.equal(await page.locator('.locker button:enabled').count(), 8)
   assert.match(await page.locator('#content').textContent(), /90 of 90/)
-  assert.deepEqual(errors, [])
 })
