@@ -14,7 +14,7 @@ Every clock in the city has stopped at midnight. Help Kit steal the missing seco
 
 ## Your first heist
 
-Move on the left first. Step on the triangle on beat **2**, then the diamond on beat **5**. Your recording will play back as you move on the right. Match both locks and pocket two coins for a perfect job.
+Start in the left room. Swipe up or tap the glowing arrow. Step on the triangle on beat **2**, then the diamond on beat **5**. Your recording will play back as you move on the right. Match both locks and pocket two coins for a perfect job.
 
 | Mode | What to try |
 | --- | --- |
@@ -23,7 +23,9 @@ Move on the left first. Step on the triangle on beat **2**, then the diamond on 
 | Random | Generate two rooms that can be cleared with both coins. |
 | Skins | Collect up to 90 stars to unlock all eight looks. |
 
-undefined **R** restarts and **M** toggles sound. The game also supports reduced motion.
+A **◆ Ghost job** means you opened the vault with both coins in one take, without hints or rewinds. **Retry vault** keeps your recording for another shot at a coin. For the medal, restart both rooms and put the whole plan together.
+
+Swipe, tap a lit tile or use the arrows. **W** waits when available. **Z** undoes a beat and **H** shows a hint. **R** restarts and **M** toggles sound. The game also supports reduced motion.
 
 ## Play offline
 
@@ -41,7 +43,7 @@ npx --no-install playwright install chromium firefox webkit
 npm test
 ```
 
-The solver checks both rooms together, including switch timing, waits and both coins. The campaign test earns all 90 stars in Chromium. Browser checks cover touch at 320 pixels and keyboard and mouse at 1024 pixels in Chromium, Firefox and WebKit. CI repeats those checks against an extracted ZIP.
+The solver checks both rooms together, including switch timing, waits and both coins. The campaign test earns all 90 stars in Chromium. Browser checks cover touch at 320 pixels and keyboard and mouse at 1024 pixels in Chromium, Firefox and WebKit. Regression tests cover rotation, older saves and vault retries after a reload. CI repeats the browser checks against an extracted ZIP.
 
 ## License
 

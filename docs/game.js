@@ -78,7 +78,10 @@ const Heist = (() => {
           art = brick
           label = 'Wall'
         } else if (j === here) {
-          art = actor(data.skin, !a && k)
+          art = actor(data.skin, (!a && k) || (!k && a))
+          if (ok)
+            art +=
+              '<circle cx="50" cy="50" r="13" fill="#17132d" stroke="var(--mark)" stroke-width="2"/><path d="M46 44v12M54 44v12" fill="none" stroke="#fff" stroke-width="3"/>'
           label = ok ? 'Wait here' : a === k ? 'You' : 'Partner'
         } else if (shape >= 0) {
           label = gateName[shape] + (turn > 0 ? ' on beat ' + turn : '')
@@ -110,7 +113,9 @@ const Heist = (() => {
           (ok ? ' available' : '') +
           (j === here ? ' arrive' : '') +
           (j === here && ok ? ' hold' : '') +
-          (k === a && j === hint ? ' hint' : '')
+          (k === a && j === hint ? ' hint' : '') +
+          (shape >= 0 && turn === t + 1 && !ended ? ' due' : '') +
+          (shape >= 0 && turn === t && t > 0 ? ' linked' : '')
         c.setAttribute(
           'aria-label',
           (a ? 'Vault' : 'Recording') +
@@ -121,7 +126,7 @@ const Heist = (() => {
             '. ' +
             label,
         )
-        c.innerHTML = svg(art)
+        paint(c, art)
       })
     }
     $('.tape').innerHTML = repeat(b.limit, (i) => {
@@ -131,8 +136,20 @@ const Heist = (() => {
         '<div class="' +
         (k && i < t ? 'played' : i + 1 < tape.length ? 'recorded' : '') +
         (slot >= 0 ? ' gate' : '') +
+        (i === t ? ' coming' : '') +
         '">' +
-        (i + 1 < tape.length ? svg(arrow(tape[i + 1] - tape[i])) : slot >= 0 ? svg(mark(n)) : i + 1) +
+        (slot >= 0
+          ? '<span class="stamp" aria-label="' +
+            gateName[n] +
+            ' on beat ' +
+            (i + 1) +
+            '">' +
+            svg(mark(n)) +
+            (i + 1) +
+            '</span>'
+          : i + 1 < tape.length
+            ? svg(arrow(tape[i + 1] - tape[i]))
+            : i + 1) +
         '</div>'
       )
     })
@@ -148,14 +165,19 @@ const Heist = (() => {
     text(
       '#objective',
       k
-        ? 'Match your echo. Cross the numbered locks on cue and finish on the diamond.'
+        ? 'Right room · Match each lock on cue. Each coin earns an extra star.'
         : b.free
-          ? 'Record triangle → circle → diamond. End on beat ' +
+          ? 'Left room · Triangle → circle → diamond. End on beat ' +
             b.limit +
-            '. Your partner must match your timing.'
-          : 'Record the left room. Hit the triangle on beat 2 and the diamond on beat ' + b.limit + '.',
+            '. Both rooms share your timing.'
+          : 'Left room first. Triangle on 2, diamond on ' + b.limit + '.',
     )
     $('#undo').disabled = tape.length === 1
+    const stuck = !ended && tape.length > 1 && !route().path
+    text('#undo span', stuck ? 'Rewind' : 'Undo')
+    $('#undo').classList.toggle('primary', stuck)
+    text('#restart span', k ? 'Retry vault' : 'Restart')
+    if (!ended) liveRating(k ? 1 + b.rooms[1].loot.filter((i) => run.includes(i)).length : 0)
   }
   function start() {
     const b = board
@@ -171,11 +193,11 @@ const Heist = (() => {
     rooms.forEach((room, k) => {
       for (let j = 0; j < b.n; j++) room.lastElementChild.append(button('', () => step(k, j)))
     })
-    actions(['undo', 'Undo', undo], ['restart', 'Restart', again], ['hint', 'Hint', suggest, true])
+    actions(['undo', 'Undo', undo], ['restart', 'Restart', retryVault], ['hint', 'Hint', suggest])
     draw()
     say(
       [
-        'Tap a lit tile or use the arrow keys.',
+        'Tap or swipe. One step is one beat.',
         'Your switch timing sets the locks in room two.',
         'Tap yourself or press W to wait once per room.',
         'Laser tiles accept only odd or even beats.',
@@ -183,10 +205,41 @@ const Heist = (() => {
       ][chapter],
     )
   }
+  function route() {
+    return Rules.solve(board, side(), line(), tape)
+  }
+  function context(prefix = '') {
+    const k = side(),
+      t = line().length - 1
+    const plan = route()
+    if (!plan.path) {
+      const redo = k && !Rules.solve(board, 1, [board.rooms[1].start], tape).path
+      say(redo ? 'The locks won’t sync. Rewind your recording.' : 'Dead end. Rewind to the last open route.')
+      return
+    }
+    const when = turns()
+    const slot = when.findIndex((x) => x > t)
+    const shape = slot === when.length - 1 ? 'Diamond' : gateName[slot]
+    const waitOpen = Rules.moves(board, k, line(), tape).includes(line().at(-1))
+    if (k && t === 0) say('Your turn on the right · Triangle on beat ' + when[0] + '.')
+    else if (!k && board.free && tape.indexOf(board.rooms[0].gates.at(-2)) === -1) {
+      const next = tape.includes(board.rooms[0].gates[0]) ? 'circle' : 'triangle'
+      say(prefix + 'Next · ' + next + (waitOpen ? ' · Tap Kit to wait' : ''))
+    } else if (slot >= 0)
+      say(
+        prefix +
+          shape +
+          ' in ' +
+          (when[slot] - t) +
+          (when[slot] - t === 1 ? ' move' : ' moves') +
+          (waitOpen ? ' · Wait available' : ''),
+      )
+    else say(prefix + 'Match the next switch.')
+  }
   function step(k, j) {
     if (k !== side() || ended) return
     if (!Rules.moves(board, k, line(), tape).includes(j)) {
-      say('That tile is closed on this beat.')
+      say(j === line().at(-1) ? 'You can’t wait here.' : 'That tile is closed on this beat.')
       return
     }
     const was = line().at(-1)
@@ -194,10 +247,16 @@ const Heist = (() => {
     hint = -1
     const t = line().length - 1,
       room = board.rooms[k]
-    const loot = k && room.loot.includes(j)
-    if (loot) burst(52 + ((j % 3) + 0.5) * 15, ((Math.floor(j / 3) + 1) * 70) / (board.n / 3))
+    const loot = k && j !== was && room.loot.includes(j)
+    if (loot) {
+      const x = 52 + ((j % 3) + 0.5) * 15,
+        y = ((Math.floor(j / 3) + 1) * 70) / (board.n / 3)
+      burst(x, y)
+      flash(x, y, '+1')
+    }
     if (k && t === board.limit) {
       const coins = room.loot.filter((i) => run.includes(i)).length
+      const sameTape = coins < 2 && Rules.solve(board, 1, [room.start], tape).best === 2
       finish(
         1 + coins,
         coins + 1,
@@ -205,50 +264,79 @@ const Heist = (() => {
         coins + ' / 2 coins · ' + t + ' beats',
         coins === 2
           ? 'Both pockets full. No alarms.'
-          : 'A different recording may put both coins within reach.',
+          : sameTape
+            ? 'Both coins are within reach on this recording. Keep the tape and try the vault again.'
+            : 'Try a different switch timing to reach both coins.',
       )
     } else {
-      const changed = k !== side()
-      cue(changed || loot || room.gates.includes(j) ? 'pick' : 'move')
-      const available = Rules.moves(board, side(), line(), tape)
-      say(
-        !available.length
-          ? 'No legal move. Undo or change the recording.'
-          : changed
-            ? 'Tape ready. Take control of the right room.'
-            : loot
-              ? 'Coin secured.'
-              : was === j
-                ? 'Held for one beat.'
-                : room.gates.includes(j)
-                  ? 'In sync! Find the next symbol.'
-                  : board.wait
-                    ? 'You can wait once in each room.'
-                    : 'Each tile can be used once.',
-      )
+      cue(loot || room.gates.includes(j) ? 'pick' : 'move')
+      context(loot ? 'Coin! · ' : was === j ? 'Held · ' : room.gates.includes(j) ? 'In sync! · ' : '')
+      saveMoves()
     }
     draw()
+    if (k === side()) travel(rooms[k].querySelectorAll('.cell'), was, j, 3)
+    if (k) travel(rooms[0].querySelectorAll('.cell'), tape[t - 1], tape[t], 3)
   }
+  // Recover a playable prefix, even if a completed recording cannot open the vault.
   function undo() {
-    if (run.length > 1) run.pop()
-    else if (tape.length > 1) tape.pop()
-    ended = false
+    if (tape.length === 1) return
+    resumeMoves()
+    const stuck = !route().path
+    do {
+      if (run.length > 1) run.pop()
+      else if (tape.length > 1) tape.pop()
+    } while (stuck && tape.length > 1 && !route().path)
     hint = -1
     draw()
-    say('Rewound one beat.')
+    context('Rewound · ')
+    saveMoves()
   }
-  function suggest() {
-    const result = Rules.solve(board, side(), line(), tape)
-    if (!result.path || ended) {
-      say('Undo until both rooms have a way through.')
+  function retryVault() {
+    if (!side()) {
+      again()
       return
     }
+    resumeMoves()
+    run = [board.rooms[1].start]
+    hint = -1
+    draw()
+    context()
+    saveMoves()
+  }
+  function restore(moves) {
+    if (moves.length > 2 * board.limit - 1) return false
+    const a = [board.rooms[0].start],
+      b = [board.rooms[1].start]
+    for (const j of moves) {
+      const k = Number(a.length > board.limit),
+        current = k ? b : a
+      if (!Rules.moves(board, k, current, a).includes(j)) return false
+      current.push(j)
+    }
+    tape = a
+    run = b
+    draw()
+    context('Resumed · ')
+    return true
+  }
+  function suggest() {
+    if (ended) return
+    const result = route()
+    if (!result.path) {
+      context()
+      return
+    }
+    assisted = true
+    saveMoves()
     hint = result.path[line().length]
     draw()
     say(
       hint === line().at(-1)
         ? 'Wait here. Tap your character.'
-        : 'Take the outlined tile. ' + result.best + ' coins within reach.',
+        : 'Take the outlined tile. ' +
+            result.best +
+            (result.best === 1 ? ' coin' : ' coins') +
+            ' within reach.',
     )
   }
   function key(e) {
@@ -292,11 +380,29 @@ const Heist = (() => {
     start,
     key,
     repaint: draw,
+    swipe: (x, y) => step(side(), line().at(-1) + x + 3 * y),
+    explain(cell) {
+      if (!cell.closest('.active')) {
+        say(
+          side()
+            ? 'The echo moves on its own. Play the right room.'
+            : 'Record your steps in the left room first.',
+        )
+      } else if (cell.classList.contains('wall')) say('Bricks block the way. Pick a lit tile.')
+      else if (!route().path) context()
+      else context('Try a lit tile · ')
+    },
+    snapshot: () => (tape.length > 1 || assisted ? [...tape.slice(1), ...run.slice(1)] : null),
+    restore,
+    recover: retryVault,
+    retryLabel: 'Retry vault',
+    medal: 'Ghost job',
+    medalTip: 'Open the vault with both coins in one take, without hints or rewinds.',
     scenery,
     actor,
     daily: 'vault',
     keys: 'Arrows to move · W wait · Z undo · H hint · R restart',
-    help: '<p>First record the left room. Your steps replay one at a time as you move on the right. Match each switch to its lock on the same beat. Enter the diamond last.</p><p>Use a tile once. From level 7, you set the timing. From level 13 you can tap your character to wait once per room, away from a switch. Lasers accept odd or even beats.</p><p>Opening the vault earns one star. Each coin adds another. Undo crosses back into your recording.</p>',
+    help: '<p>Tap or swipe to record the left room. Your steps replay one at a time as you move on the right. Match each switch to its lock on the same beat. Enter the diamond last.</p><p>Use a tile once. From level 7, you set the timing. From level 13 you can tap your character to wait once per room, away from a switch. Lasers accept odd or even beats.</p><p>Opening the vault earns one star. Each coin adds another. Retry vault keeps your tape. Rewind rescues a dead end. R starts both rooms over.</p>',
     lore: [
       'Kit spots a familiar pair of ears behind the glass. The stranger moves a second late.',
       'The ledger has two signatures. Both are Kit’s.',

@@ -70,7 +70,7 @@ const Rules = (() => {
     if (!route()) throw Error('Missing floor plan')
     return p
   }
-  function make(level, seed = 0) {
+  function plan(level, seed = 0) {
     const rand = random(442 + level * 551 + seed * 77)
     const n = level < 8 ? 12 : 15,
       limit = steps[level],
@@ -107,6 +107,64 @@ const Rules = (() => {
       return { start, gates, walls, loot, lasers }
     })
     return { rooms, n, limit, wait, turns, free: level >= 6 }
+  }
+  // The vault only hears switch times. Explore each distinct timing once.
+  // Every candidate already has a two-coin route by construction.
+  function variety(b) {
+    const seen = new Set()
+    let optional = false,
+      flexible = false,
+      first = null
+    function record(p) {
+      if (optional && flexible) return
+      if (p.length > b.limit) {
+        const key = b.rooms[0].gates.map((g) => p.indexOf(g)).join(',')
+        if (seen.has(key)) return
+        seen.add(key)
+        replay([b.rooms[1].start], p, key)
+        return
+      }
+      for (const j of moves(b, 0, p)) {
+        p.push(j)
+        record(p)
+        p.pop()
+      }
+    }
+    function replay(p, tape, key) {
+      if (p.length > b.limit) {
+        if (first === null) first = key
+        if (key !== first) flexible = true
+        if (!b.rooms[1].loot.every((i) => p.includes(i))) optional = true
+        return
+      }
+      for (const j of moves(b, 1, p, tape)) {
+        p.push(j)
+        replay(p, tape, key)
+        p.pop()
+      }
+    }
+    record([b.rooms[0].start])
+    return { optional, flexible }
+  }
+  function make(level, seed = 0) {
+    if (!level && !seed) {
+      const b = plan(0)
+      b.rooms[0].walls = [0, 5, 10]
+      b.rooms[1].walls = [1, 2, 6]
+      b.rooms[1].loot = [10, 3]
+      return b
+    }
+    let alt
+    for (let i = 0; i < 64; i++) {
+      const b = plan(level, seed + i * 15485863)
+      const quality = variety(b)
+      if (!quality.optional) continue
+      if (level < 12 || quality.flexible) return b
+      alt ??= b
+    }
+    if (alt) return alt
+    if (seed) return make(level)
+    throw new Error('Missing campaign vault ' + level)
   }
   function moves(b, k, p, tape) {
     const r = b.rooms[k],

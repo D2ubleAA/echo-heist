@@ -6,6 +6,31 @@ import { runInNewContext } from 'node:vm'
 const docs = new URL('../docs/', import.meta.url)
 const read = (f) => readFile(new URL(f, docs), 'utf8')
 const Rules = runInNewContext((await read('math.js')) + '\n' + (await read('rules.js')) + '\nRules')
+test('coins are optional on every job and late missions accept different timings', () => {
+  for (let level = 0; level < 30; level++) {
+    const b = Rules.make(level),
+      scores = new Set(),
+      timings = new Set()
+    function walk(k, p, tape) {
+      if (p.length > b.limit) {
+        if (!k) walk(1, [b.rooms[1].start], p)
+        else {
+          scores.add(b.rooms[1].loot.filter((j) => p.includes(j)).length)
+          timings.add(b.rooms[0].gates.map((j) => tape.indexOf(j)).join(','))
+        }
+        return
+      }
+      for (const j of Rules.moves(b, k, p, tape)) {
+        p.push(j)
+        walk(k, p, tape)
+        p.pop()
+      }
+    }
+    walk(0, [b.rooms[0].start])
+    assert.ok(scores.has(2) && scores.size > 1, 'Automatic or missing perfect score on job ' + (level + 1))
+    if (level >= 12) assert.ok(timings.size > 1, 'Only one timing on job ' + (level + 1))
+  }
+})
 test('the offline payload stays below 50 KiB over gzip', async () => {
   let size = 0
   for (const name of await readdir(docs)) {
