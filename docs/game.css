@@ -1,0 +1,154 @@
+body {
+  --base: #160e28;
+  --sky: #632755;
+  --panel: #2c1e43;
+  --glow: #ffcb83;
+  --muted: #d0bad6;
+  --tile: #3e3155;
+  --shadow: #221832;
+  --echo: #85f8ec;
+}
+body[data-chapter='1'] {
+  --sky: #403183;
+  --tile: #3d3c6c;
+}
+body[data-chapter='2'] {
+  --sky: #205674;
+  --tile: #2c4360;
+}
+body[data-chapter='3'] {
+  --sky: #7e293e;
+  --tile: #5c3348;
+}
+body[data-chapter='4'] {
+  --sky: #86582d;
+  --tile: #65404b;
+}
+#landscape svg {
+  position: absolute;
+  bottom: 0;
+  height: auto;
+}
+#stage {
+  aspect-ratio: auto;
+  background: linear-gradient(155deg, var(--shadow), #140f29);
+  padding: 3% 2.2% 2.5%;
+  border-radius: 24px;
+}
+.rooms {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2.6%;
+}
+.room {
+  --mark: var(--glow);
+  min-width: 0;
+}
+.room + .room {
+  --mark: var(--echo);
+}
+.room h3 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--mark);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 13px;
+  margin: 2px 0 11px;
+}
+.active h3:before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mark);
+  box-shadow: 0 0 10px var(--mark);
+}
+.plan {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(3px, 0.55vw, 7px);
+}
+.plan .cell {
+  background: var(--tile);
+  aspect-ratio: 1;
+}
+#stage .cell.wall {
+  background: #100d20;
+  box-shadow: none;
+}
+.room:nth-child(2) .plan .cell:not(.wall, .available) {
+  background: color-mix(in srgb, var(--tile), #258385 13%);
+}
+#stage .cell.hold {
+  background: var(--tile);
+  box-shadow: inset 0 0 0 1.5px var(--mark);
+}
+#stage .cell.hint {
+  box-shadow:
+    inset 0 0 0 4px #fff,
+    0 0 12px #fff6;
+}
+.tape {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 3%;
+}
+.tape div {
+  flex: 1;
+  background: #ffffff0b;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 720;
+  color: #bab1d6;
+}
+.tape svg {
+  width: 24px;
+  height: 24px;
+}
+.tape .played {
+  background: var(--echo);
+  color: #082832;
+}
+.tape .recorded {
+  background: var(--glow);
+  color: #361c32;
+}
+.tape .gate {
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+.deep .play {
+  max-width: calc(var(--fit) * 0.96);
+}
+@media (max-width: 720px) {
+  .room h3 {
+    font-size: 11px;
+    margin: 1px 0 7px;
+  }
+  .tape div {
+    min-height: 32px;
+  }
+  .tape svg {
+    width: 21px;
+    height: 21px;
+  }
+  #stage {
+    border-radius: 16px;
+  }
+  .play,
+  .deep .play {
+    width: min(100%, max(305px, 100svh - 345px));
+    max-width: 100%;
+  }
+}
+@media (min-width: 721px) and (max-width: 860px) {
+  .deep .play {
+    max-width: 100%;
+  }
+}

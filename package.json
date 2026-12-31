@@ -1,0 +1,15 @@
+{
+  "name": "echo-heist",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Record a five-step heist, then break in with your past self. A solo co-op puzzle with 30 vaults and a daily job.",
+  "license": "ISC",
+  "homepage": "https://d2ubleaa.github.io/echo-heist/",
+  "repository": "github:D2ubleAA/echo-heist",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}
